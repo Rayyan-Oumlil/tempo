@@ -54,6 +54,7 @@ def run_place(ib, order, *, equity=EQUITY, ref=REF, now=OPEN_NOW, mode=None, lim
 @given(side=sides, qty=quantities, limit=limit_prices, held=positions, rest=resting)
 @example(side="BUY", qty=500, limit=109.0, held=0, rest=[])      # fits the cap at the reference price (50,000), not at the limit (54,500)
 @example(side="BUY", qty=460, limit=109.0, held=0, rest=[])      # 46,000 at the reference, 50,140 at the limit
+@example(side="BUY", qty=550, limit=None, held=-100, rest=[])   # crosses a short: the result (45,000) fits, the order (55,000) does not
 def test_nothing_sent_is_ever_an_oversize_entry(side, qty, limit, held, rest):
     ib, order = fake_with(held, rest), None
     order = make_order(side, qty, limit)
