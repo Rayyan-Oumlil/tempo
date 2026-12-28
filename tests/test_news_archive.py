@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -18,9 +18,20 @@ def item(sym="TER", prov="DJ-N", aid="a1", t="2026-11-16T15:00:00+00:00", h="Ter
 def test_to_utc_iso_handles_naive_aware_and_strings():
     assert to_utc_iso(datetime(2026, 11, 16, 9, 30)) == "2026-11-16T09:30:00+00:00"
     assert to_utc_iso("2026-11-16 09:30:00.0") == "2026-11-16T09:30:00+00:00"
-    from datetime import timedelta
     est = timezone(timedelta(hours=-5))
     assert to_utc_iso(datetime(2026, 11, 16, 9, 30, tzinfo=est)) == "2026-11-16T14:30:00+00:00"
+
+
+def test_a_naive_time_is_utc_whatever_the_machine_zone():
+    class NaiveOnUtcMinus5(datetime):
+        """astimezone() reads a naive time in the machine's zone; this one always has a non-UTC zone, even on a UTC runner."""
+
+        def astimezone(self, tz=None):
+            if self.tzinfo is None:
+                return (self + timedelta(hours=5)).replace(tzinfo=timezone.utc)
+            return super().astimezone(tz)
+
+    assert to_utc_iso(NaiveOnUtcMinus5(2026, 11, 16, 9, 30)) == "2026-11-16T09:30:00+00:00"
 
 
 def test_month_file_uses_the_item_month(tmp_path):

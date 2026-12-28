@@ -1,9 +1,10 @@
 """Plants a future read in the real research code; tests/test_no_lookahead.py must fail for every one."""
-import shutil, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2]
-WORK = Path(tempfile.mkdtemp(prefix="tempo-mutate-")) / "copy"
+WORK = Path(tempfile.mkdtemp(prefix="tempo-mutate-"))
 MUTATIONS = {
     "xc: sma of the full history": ("history_xc", "closes.rolling(200).mean()", "closes.mean()"),
     "xc: momentum looks forward": ("history_xc", "closes.shift(90)", "closes.shift(-90)"),
@@ -31,27 +32,26 @@ MUTATIONS = {
 }
 
 
-def fresh():
-    if WORK.exists():
-        shutil.rmtree(WORK)
-    WORK.mkdir(parents=True)
-    shutil.copytree(SRC / "tempo", WORK / "tempo", ignore=shutil.ignore_patterns("__pycache__"))
-    (WORK / "tests").mkdir()
-    shutil.copy(SRC / "tests" / "test_no_lookahead.py", WORK / "tests" / "test_no_lookahead.py")
+def run(item):
+    """One mutant in its own copy, so mutants run side by side. -x: the first failing test already proves it was caught."""
+    number, (name, mutation) = item
+    work = WORK / str(number)
+    shutil.copytree(SRC / "tempo", work / "tempo", ignore=shutil.ignore_patterns("__pycache__"))
+    (work / "tests").mkdir()
+    shutil.copy(SRC / "tests" / "test_no_lookahead.py", work / "tests" / "test_no_lookahead.py")
+    if mutation:
+        module, old, new = mutation
+        f = work / "tempo" / f"{module}.py"
+        text = f.read_text(encoding="utf-8")
+        if old not in text:
+            return f"{name:<42} -> NOT FOUND"
+        f.write_text(text.replace(old, new, 1), encoding="utf-8")
+    r = subprocess.run([sys.executable, "-B", "-m", "pytest", "tests/test_no_lookahead.py", "-q", "-x", "-p", "no:cacheprovider"],
+                       cwd=work, capture_output=True, text=True)
+    last = r.stdout.strip().splitlines()[-1]
+    return f"{name:<42} -> {last}" if mutation else f"unmutated copy: {last}"
 
 
-def run():
-    r = subprocess.run([sys.executable, "-B", "-m", "pytest", "tests/test_no_lookahead.py", "-q", "-p", "no:cacheprovider"],
-                       cwd=WORK, capture_output=True, text=True)
-    return r.stdout.strip().splitlines()[-1]
-
-
-fresh(); print("unmutated copy:", run())
-for name, (module, old, new) in MUTATIONS.items():
-    fresh()
-    f = WORK / "tempo" / f"{module}.py"
-    text = f.read_text(encoding="utf-8")
-    if old not in text:
-        print(f"{name:<42} -> NOT FOUND"); continue
-    f.write_text(text.replace(old, new, 1), encoding="utf-8")
-    print(f"{name:<42} -> {run()}")
+with ThreadPoolExecutor(os.cpu_count()) as pool:
+    for line in pool.map(run, enumerate([("unmutated copy", None), *MUTATIONS.items()])):
+        print(line, flush=True)
