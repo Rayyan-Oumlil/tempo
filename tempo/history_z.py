@@ -1,4 +1,4 @@
-"""Workstream Z (docs/plan-quant-v2.md, protocol frozen 2026-11-23, commit 76ff992): X4 rule on ETH/LTC/BCH, turn-of-month on SPY,
+"""Workstream Z (docs/plan-quant-v2.md, protocol frozen 2026-11-23, commit fa3d5ce): X4 rule on ETH/LTC/BCH, turn-of-month on SPY,
 USMV against SPY, and an independence diagnostic. Reuses the Y/X machinery unchanged; nothing after 2025-12-31 is loaded."""
 
 from __future__ import annotations

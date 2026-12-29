@@ -1,4 +1,4 @@
-"""Workstream W (docs/plan-quant-v2.md, protocol frozen 2026-11-28, commit 5066e84): VIX term-structure filter on SPY, sector
+"""Workstream W (docs/plan-quant-v2.md, protocol frozen 2026-11-28, commit d2ac654): VIX term-structure filter on SPY, sector
 momentum, gold against real yields. Reuses the X machinery (signal at t, trade at t+1); nothing after 2025-12-31 is loaded."""
 
 from __future__ import annotations
